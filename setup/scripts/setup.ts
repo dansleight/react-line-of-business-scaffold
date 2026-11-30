@@ -181,7 +181,7 @@ async function main() {
       try {
         const content = await fs.readFile(file, "utf-8");
         const cleaned = content
-          .replace(/^\s*<UserSecretsId>.*?<\/UserSecretsId>\s\r?\n?/gim, "")
+          .replace(/[ \t]*<UserSecretsId>.*?<\/UserSecretsId>[ \t]*(?:\r?\n)?/gi, "")
           .replace(
             // Also remove empty <PropertyGroup> if that's all it contained
             /<PropertyGroup>\s*<\/PropertyGroup>/gis,
