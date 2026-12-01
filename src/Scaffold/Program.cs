@@ -199,9 +199,9 @@ public class Program
         // Lamar does not always surface TryAddEnumerable registrations as IEnumerable<IExceptionHandler>.
         services.For<IExceptionHandler>().Use<ApiExceptionHandler>().Singleton();
 
-        services.AddMappedTableBinder(
+        services.AddMappedTableBinder([
             Assembly.GetExecutingAssembly(),
-            typeof(DapperRepositoryBase).Assembly);
+            typeof(DapperRepositoryBase).Assembly]);
 
         services.AddMappedTableChangeHandler(HandleMappedTableChange);
     }
