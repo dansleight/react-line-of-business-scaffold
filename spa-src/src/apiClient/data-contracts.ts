@@ -10,23 +10,32 @@
  * ---------------------------------------------------------------
  */
 
-export interface AddWidgetModel {
-  /**
-   * @minLength 1
-   * @maxLength 100
-   */
-  name: string;
-  description: string | null;
+export enum LookupType {
+  Unknown = "Unknown",
 }
 
-export interface BadRequestModel {
-  message: string;
-  userMessage: string | null;
+export interface ApiError {
+  /** @format int32 */
+  status: number;
+  code: string;
+  userMessage: string;
+  message: string | null;
+  traceId: string;
+  errors: Record<string, string[]> | null;
+  exception: ApiErrorException | null;
+}
+
+export interface ApiErrorException {
+  type: string;
+  message: string | null;
+  stackTrace: string | null;
+  inner: ApiErrorException | null;
 }
 
 export interface GlobalSettingsModel {
   applicationMode: string;
   msalSettings: MsalSettingsModel | null;
+  buildNumber: string | null;
 }
 
 export interface GoodModel {
@@ -35,8 +44,21 @@ export interface GoodModel {
   name: string;
 }
 
-export interface HttpValidationError {
-  detail: ValidationError[] | null;
+export interface ILookupItem {
+  /** @format int32 */
+  id: number;
+  /** @format int32 */
+  parentId: number | null;
+  name: string;
+  active: boolean;
+}
+
+export interface LookupModel {
+  /** @format date-time */
+  loadTime: string;
+  lookupType: LookupType;
+  parentLookupType: LookupType | null;
+  items: ILookupItem[];
 }
 
 export interface MsalSettingsModel {
@@ -46,14 +68,9 @@ export interface MsalSettingsModel {
   provider: string | null;
 }
 
-export interface ValidationError {
-  field: string;
-  message: string;
-}
-
-export interface WidgetObject {
-  /** @format int32 */
-  widgetId: number;
-  name: string;
-  description: string | null;
+export interface UserInfoModel {
+  personId: string;
+  email: string | null;
+  displayName: string;
+  roles: string[];
 }

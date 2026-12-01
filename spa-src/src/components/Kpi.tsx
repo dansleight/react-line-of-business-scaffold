@@ -1,8 +1,7 @@
-import { IconDefinition } from "@fortawesome/fontawesome-common-types";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { AppIcon, Icon } from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { Card, Col, Row } from "react-bootstrap";
-import { useSettingsContext } from "../contexts/UseContexts";
+import { useSettingsContext } from "@/contexts/UseContexts";
 
 export enum KpiColor {
   Primary,
@@ -18,7 +17,7 @@ type KpiProps = {
   title: string;
   value: string;
   progress?: number | undefined;
-  icon: IconDefinition;
+  icon: AppIcon;
 };
 
 export function Kpi({ color, title, value, progress, icon }: KpiProps) {
@@ -33,6 +32,7 @@ export function Kpi({ color, title, value, progress, icon }: KpiProps) {
   useEffect(() => {
     switch (color) {
       case KpiColor.Primary:
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setBorderStart("border-start-primary");
         setText("text-primary");
         break;
@@ -60,6 +60,7 @@ export function Kpi({ color, title, value, progress, icon }: KpiProps) {
   }, [_color, darkMode]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (color) setColor(color);
     if (progress && progress > 0 && progress < 1) setProgress(progress * 100);
     else if (progress && progress < 0) setProgress(0);
@@ -102,7 +103,7 @@ export function Kpi({ color, title, value, progress, icon }: KpiProps) {
             )}
           </Col>
           <Col className="col-auto">
-            <FontAwesomeIcon
+            <Icon
               icon={icon}
               size="2x"
               className="text-body text-opacity-25"

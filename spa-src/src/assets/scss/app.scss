@@ -1,9 +1,9 @@
 // Core Files
-@import "../../../node_modules/bootstrap/scss/functions";
-@import "../../../node_modules/bootstrap/scss/variables";
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
 @import "variables";
 @import "variables-dark";
-@import "../../../node_modules/bootstrap/scss/mixins.scss";
+@import "bootstrap/scss/mixins";
 
 // Utilities
 @import "custom/utilities/animation";
@@ -11,16 +11,22 @@
 // Custom Components
 @import "custom/mixins";
 @import "custom/global";
+@import "custom/icons";
 @import "custom/utilities";
 
-@import "layout";
+@import "variable-layout";
+@import "sidemenu-layout";
+
 @import "custom/dropdowns";
 @import "custom/navs";
 @import "custom/buttons";
 @import "custom/cards";
+@import "custom/notecards";
 @import "custom/charts";
 @import "custom/login";
 @import "custom/error";
 @import "custom/footer";
 @import "custom/metismenu";
 @import "custom/loader";
+@import "custom/toasts";
+@import "custom/datagrid";

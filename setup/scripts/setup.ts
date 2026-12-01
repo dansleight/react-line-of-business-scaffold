@@ -11,7 +11,7 @@ import {
   removeFromFile,
   removePackageScripts,
   splitByCase,
-  generateGuid,
+  rewriteSolutionProjectGuids,
   safeRename,
   recursiveRenameContaining,
 } from "../utils/utilities";
@@ -33,12 +33,19 @@ async function main() {
     {
       type: "input",
       name: "namespace",
-      message: "What is the namespace for this project? (No spaces)",
-      validate: (v) =>
-        /^[a-zA-Z][a-zA-Z0-9.]*$/.test(v) || "Valid namespace required",
+      message:
+        "What is the namespace for this project? (letters and digits only, no dots)",
+      validate: (v) => {
+        const trimmed = String(v).trim();
+        if (!/^[A-Za-z][A-Za-z0-9]*$/.test(trimmed)) {
+          return "Use a single identifier: start with a letter, letters and digits only (no dots, spaces, or punctuation).";
+        }
+        return true;
+      },
     },
   ]);
-  const { backend, namespace: ns } = set1;
+  const { backend, namespace: nsRaw } = set1;
+  const ns = nsRaw.trim().charAt(0).toUpperCase() + nsRaw.trim().slice(1);
   const recport = 5000 + Math.floor(Math.random() * (92 - 13 + 1)) + 13;
   const propPath = path.resolve(`../../${ns}`);
   const propPathValid = validateDirectory(propPath);
@@ -128,11 +135,25 @@ async function main() {
   );
 
   // assets
+  await fs.mkdir(path.resolve(rootPath, "assets"));
   await fs.cp(
-    path.resolve(PROJECT_ROOT, "assets"),
-    path.resolve(rootPath, "assets"),
+    path.resolve(PROJECT_ROOT, "assets/DbScripts"),
+    path.resolve(rootPath, "assets/DbScripts"),
     cpargs,
   );
+
+  // generator
+  if (isDotnet) {
+    await fs.rm(path.resolve(PROJECT_ROOT, "assets/generator/node_modules"), {
+      recursive: true,
+      force: true,
+    });
+    await fs.cp(
+      path.resolve(PROJECT_ROOT, "assets/generator"),
+      path.resolve(rootPath, "assets/generator"),
+      cpargs,
+    );
+  }
 
   // .gitignore
   await fs.cp(
@@ -160,7 +181,7 @@ async function main() {
       try {
         const content = await fs.readFile(file, "utf-8");
         const cleaned = content
-          .replace(/<UserSecretsId>.*?<\/UserSecretsId>\s*/gis, "")
+          .replace(/[ \t]*<UserSecretsId>.*?<\/UserSecretsId>[ \t]*(?:\r?\n)?/gi, "")
           .replace(
             // Also remove empty <PropertyGroup> if that's all it contained
             /<PropertyGroup>\s*<\/PropertyGroup>/gis,
@@ -293,12 +314,12 @@ async function main() {
       // console.log(
       //   `\nRecursively renaming all 'Scaffold' → '${ns}' in src/ ...`,
       // );
-      await recursiveRenameContaining(srcDir, "Scaffold", ns.split(".").pop()!);
+      await recursiveRenameContaining(srcDir, "Scaffold", ns);
     }
 
     // Rename solution file (outside src/)
     const oldSln = path.join(rootPath, "Scaffold.sln");
-    const newSlnName = `${ns.split(".").pop()}.sln`;
+    const newSlnName = `${ns}.sln`;
     const newSln = path.join(rootPath, newSlnName);
 
     if (await fs.stat(oldSln).catch(() => false)) {
@@ -309,8 +330,8 @@ async function main() {
 
   // CRITICAL: Title first — prevents "Scaffold" in title from being overwritten
   const titleFiles = [
-    "spa-src/src/layout/Layout.tsx",
-    "spa-src/src/layoutConfig.ts",
+    "spa-src/src/layouts/variable/VariableLayout.tsx",
+    "spa-src/src/layouts/variable/config.ts",
   ];
   for (const rel of titleFiles) {
     const file = path.resolve(rootPath, rel);
@@ -339,24 +360,8 @@ async function main() {
         .replace(/Scaffold/g, ns) // namespace
         .replace(/\{Database\}/g, dbName); // DB name
 
-      if (isDotnet) {
-        const solutionGuid = generateGuid(ns + ".Solution");
-        const projectGuid = generateGuid(ns + ".WebApi");
-        // Replace old placeholder GUIDs
-        updated = updated.replace(
-          /[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/gi,
-          (match) => {
-            const lower = match.toLowerCase();
-            if (
-              lower.includes("0000") ||
-              lower.includes("1111") ||
-              content.includes("Scaffold")
-            ) {
-              return file.endsWith(".sln") ? solutionGuid : projectGuid;
-            }
-            return match;
-          },
-        );
+      if (isDotnet && file.toLowerCase().endsWith(".sln")) {
+        updated = rewriteSolutionProjectGuids(updated, ns);
       }
 
       if (updated !== content) {
@@ -374,19 +379,43 @@ async function main() {
     await fs.rm(path.join(rootPath, "spa-src/yarn.lock"), { force: true });
   }
 
+  await writeGeneratedRootDocs(rootPath, isDotnet, {
+    apiPort,
+    spaPort,
+    ns,
+    title,
+    dbName,
+    nslower,
+  });
+
   console.log("Setup succeeded:");
   console.log(`   Project Root: ${rootPath}`);
-  console.log("Next steps:");
+  console.log("This scaffold repo is done. Work in the new folder.");
   console.log(
-    " - Provision SQL Server database using scripts in ./assets/DbScripts/SqlServer",
+    "Its ReadMe.md has the database name, the ports, and the next steps.",
   );
-  console.log(
-    " - Update environment variables in ./src/docker-compose-override.yml:",
-  );
-  console.log("    - IdP settings are required");
-  console.log("    - Confirm Database Settings");
-  console.log("Further instructions can be found in ./ReadMe.md");
   console.log("GOOD LUCK!");
+}
+
+async function writeGeneratedRootDocs(
+  rootPath: string,
+  isDotnet: boolean,
+  vars: Record<string, string | number>,
+) {
+  const dir = isDotnet ? "webapi" : "fastapi";
+  for (const name of ["ReadMe", "AGENTS"]) {
+    const templatePath = path.resolve(
+      PROJECT_ROOT,
+      "setup",
+      dir,
+      `${name}.template.md`,
+    );
+    const template = await fs.readFile(templatePath, "utf-8");
+    await fs.writeFile(
+      path.resolve(rootPath, `${name}.md`),
+      interpolate(template, vars),
+    );
+  }
 }
 
 main().catch((err) => {

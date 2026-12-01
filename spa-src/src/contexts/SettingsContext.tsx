@@ -1,11 +1,46 @@
 import { ComponentType, ReactNode, useEffect, useState } from "react";
-import { GridBreakpoint, gridBreakpoints } from "../models/Enums";
+import { ColorMode, GridBreakpoint, gridBreakpoints } from "@/models/Enums";
 import { SettingsContext } from "./UseContexts";
-import useCookie from "react-use-cookie";
-import { GlobalSettingsModel } from "../apiClient/data-contracts";
-import { defaultGlobalSettings, webApiConfig } from "../appConfig";
-import { Api } from "../apiClient/Api";
+import { GlobalSettingsModel } from "@/apiClient/data-contracts";
+import { defaultGlobalSettings, webApiConfig } from "@/appConfig";
+import { Api } from "@/apiClient/Api";
 import React from "react";
+
+const colorModeKey = "colormode";
+const legacyDarkModeKey = "darkmode";
+
+function prefersDark(): boolean {
+  try {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch {
+    return false;
+  }
+}
+
+function readColorMode(): ColorMode {
+  try {
+    const stored = localStorage.getItem(colorModeKey);
+    if (
+      stored === ColorMode.Light ||
+      stored === ColorMode.Dark ||
+      stored === ColorMode.Follow
+    ) {
+      return stored;
+    }
+    const legacy = localStorage.getItem(legacyDarkModeKey);
+    if (legacy === "true") return ColorMode.Dark;
+    if (legacy === "false") return ColorMode.Light;
+  } catch {
+    // storage may be unavailable
+  }
+  return ColorMode.Follow;
+}
+
+function resolveDarkMode(mode: ColorMode): boolean {
+  if (mode === ColorMode.Dark) return true;
+  if (mode === ColorMode.Light) return false;
+  return prefersDark();
+}
 
 type SettingsProviderProps = {
   children: ReactNode;
@@ -21,8 +56,10 @@ export function SettingsProvider({
   );
   const [loaded, setLoaded] = useState<boolean | undefined>(undefined);
   const [sidebarToggled, setSidebarToggled] = useState<boolean>(false);
-  const [darkMode, setDarkMode] = useState<boolean>(false);
-  const [darkModeCookie, setDarkModeCookie] = useCookie("darkmode", "false");
+  const [colorMode, setColorMode] = useState<ColorMode>(readColorMode);
+  const [darkMode, setResolvedDarkMode] = useState<boolean>(() =>
+    resolveDarkMode(readColorMode()),
+  );
 
   const toggleSidebar = () => setSidebarToggled(!sidebarToggled);
 
@@ -54,7 +91,7 @@ export function SettingsProvider({
 
     const getSettings = async () => {
       api
-        .settingsGet()
+        .getSettings()
         .then((res) => {
           setGlobalSettings(res.data);
           setLoaded(true);
@@ -69,13 +106,44 @@ export function SettingsProvider({
   }, []);
 
   useEffect(() => {
-    setHtmlAttribute("data-bs-theme", darkMode ? "dark" : "light");
-    if (darkModeCookie != (darkMode ? "true" : "false"))
-      setDarkModeCookie(darkMode ? "true" : "false");
-  }, [darkMode]);
+    if (
+      loaded &&
+      globalSettings.buildNumber &&
+      globalSettings.buildNumber.trim() != "" &&
+      __APP_VERSION__ !== globalSettings.buildNumber
+    ) {
+      const lastAttempt = localStorage.getItem("lastVersionCheck");
+      const now = Date.now();
+
+      if (!lastAttempt || now - parseInt(lastAttempt, 10) > 60000) {
+        // 1 minute cooldown
+        localStorage.setItem("lastVersionCheck", now.toString());
+        window.location.reload();
+      }
+    }
+  }, [globalSettings.buildNumber]);
 
   useEffect(() => {
-    if (darkModeCookie === "true") setDarkMode(true);
+    const apply = () => {
+      const dark = resolveDarkMode(colorMode);
+      setResolvedDarkMode(dark);
+      setHtmlAttribute("data-bs-theme", dark ? "dark" : "light");
+    };
+    apply();
+    try {
+      localStorage.setItem(colorModeKey, colorMode);
+      localStorage.removeItem(legacyDarkModeKey);
+    } catch {
+      // storage may be unavailable
+    }
+    if (colorMode !== ColorMode.Follow) return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => apply();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [colorMode]);
+
+  useEffect(() => {
     // establish some defaults for page loading
     // we could load the layoutConfig here and instantiate it, however
     // we don't know if the developer will want a server-side implementation
@@ -123,8 +191,9 @@ export function SettingsProvider({
         setSidebarToggled,
         toggleSidebar,
         breakpoint,
+        colorMode,
+        setColorMode,
         darkMode,
-        setDarkMode,
         globalSettings,
       }}
     >

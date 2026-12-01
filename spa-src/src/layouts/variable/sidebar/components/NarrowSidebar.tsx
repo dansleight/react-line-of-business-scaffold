@@ -1,0 +1,102 @@
+import { NavLink, useLocation } from "react-router-dom";
+import { Icon } from "@/components/Icon";
+import { faCircleDot } from "@fortawesome/free-solid-svg-icons";
+import classNames from "classnames";
+import { MenuItem, MenuProps } from "@/models/Interfaces";
+import { useHoverMenuLock } from "@/layouts/useHoverMenuLock";
+
+export const NarrowSidebar = ({ menuItems }: MenuProps) => {
+  return (
+    <div id="sidebar-narrow" className="flex-column nav">
+      <RenderMenuItems items={menuItems} depth={0} />
+    </div>
+  );
+};
+
+type RenderMenuItemsProps = {
+  items?: MenuItem[];
+  depth: number;
+};
+
+const RenderMenuItems = ({ items, depth }: RenderMenuItemsProps) => {
+  if (items === undefined) return <></>;
+  return (
+    <>
+      {items.map((menuItem, idx) => (
+        <RenderMenuItem key={idx} item={menuItem} depth={depth} />
+      ))}
+    </>
+  );
+};
+
+type RenderMenuItemProps = {
+  item: MenuItem;
+  depth: number;
+};
+
+const RenderMenuItem = ({ item, depth }: RenderMenuItemProps) => {
+  const location = useLocation();
+  const { locked, lock, unlock, rootRef } = useHoverMenuLock();
+
+  if (item.group) {
+    return (
+      <>
+        {!depth && <hr className="sidebar-divider" />}
+        <div className="menu-title">{item.label}</div>
+        <RenderMenuItems items={item.items} depth={depth} />
+      </>
+    );
+  }
+
+  if (item.items === undefined || item.items.length == 0) {
+    return (
+      <NavLink
+        className="nav-link dropdown-item"
+        to={item.path ?? "/#"}
+        data-discover="true"
+      >
+        {!depth ? (
+          <>
+            <Icon icon={item.icon ?? faCircleDot} size="sm" />
+            <span>{item.label}</span>
+          </>
+        ) : (
+          <span>{item.label}</span>
+        )}
+      </NavLink>
+    );
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className={classNames("nav-item openright", { "is-locked": locked })}
+      onMouseLeave={unlock}
+    >
+      <a
+        aria-expanded="false"
+        role="button"
+        className={
+          location?.pathname.startsWith(item.path ?? "zzz")
+            ? "openright-toggle nav-link active"
+            : "openright-toggle nav-link"
+        }
+        tabIndex={0}
+        href="#"
+        onClick={(e) => e.preventDefault()}
+      >
+        {!depth ? (
+          <>
+            <Icon icon={item.icon ?? faCircleDot} size="sm" />
+            <span>{item.label}</span>
+          </>
+        ) : (
+          <span>{item.label}</span>
+        )}
+      </a>
+      <div className="dropdown-menu" onClick={lock}>
+        <RenderMenuItems items={item.items} depth={depth + 1} />
+      </div>
+    </div>
+  );
+};

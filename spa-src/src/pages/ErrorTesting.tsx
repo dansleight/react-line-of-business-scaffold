@@ -1,9 +1,9 @@
 import { Button, Col, Container, Form, Row } from "react-bootstrap";
-import { Headcrumb } from "../components/Headcrumb";
-import { useSessionContext } from "../contexts/UseContexts";
+import { Headcrumb } from "@/components/Headcrumb";
+import { useSessionContext } from "@/contexts/UseContexts";
 import { useState } from "react";
-import { GoodModel } from "../apiClient/data-contracts";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { GoodModel } from "@/apiClient/data-contracts";
+import { Icon } from "@/components/Icon";
 import {
   faMap,
   faStop,
@@ -52,12 +52,6 @@ export function ErrorTesting() {
     }
   };
 
-  const testWidgetGet = () => {
-    api.widgetGet().then((res) => {
-      console.log(res.data);
-    });
-  };
-
   return (
     <>
       <Container fluid>
@@ -101,7 +95,7 @@ export function ErrorTesting() {
             {good && (
               <>
                 <h3 className="text-success">
-                  <FontAwesomeIcon icon={faThumbsUp} /> Good Request
+                  <Icon icon={faThumbsUp} /> Good Request
                 </h3>
                 <dl>
                   <dt>Id</dt>
@@ -115,7 +109,7 @@ export function ErrorTesting() {
             {badRequest && (
               <>
                 <h3 className="text-warning">
-                  <FontAwesomeIcon icon={faThumbsDown} /> Bad Request
+                  <Icon icon={faThumbsDown} /> Bad Request
                 </h3>
                 <dl>
                   {badRequest.message && (
@@ -142,7 +136,7 @@ export function ErrorTesting() {
             {notFound && (
               <>
                 <h3 className="text-warning">
-                  <FontAwesomeIcon icon={faMap} /> Not Found
+                  <Icon icon={faMap} /> Not Found
                 </h3>
                 <dl>
                   <dt>Message</dt>
@@ -153,7 +147,7 @@ export function ErrorTesting() {
             {serverError && (
               <>
                 <h3 className="text-danger">
-                  <FontAwesomeIcon icon={faStop} /> Server Error
+                  <Icon icon={faStop} /> Server Error
                 </h3>
                 <dl>
                   {serverError.detail ? (
@@ -175,11 +169,6 @@ export function ErrorTesting() {
                 </dl>
               </>
             )}
-          </Col>
-        </Row>
-        <Row>
-          <Col>
-            <Button onClick={testWidgetGet}>Test Widget Get</Button>
           </Col>
         </Row>
       </Container>
